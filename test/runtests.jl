@@ -89,3 +89,32 @@ Fig()
         @test_logs (:error, r"undefined_name") @test_throws UndefVarError index(; evaluate = typemax(Int))
     end
 end
+
+@testset "build_docs" begin
+    mktempdir() do dir
+        # `make.jl` runs as in a package: loaded by name, in a git repository with a GitHub remote
+        write(joinpath(mkpath(joinpath(dir, "src")), "TinyPkg.jl"), "module TinyPkg\n\"Answer\"\nf() = 42\nexport f\nend\n")
+        write(joinpath(dir, "Project.toml"), "name = \"TinyPkg\"\nuuid = \"6e1dd9ec-92ed-4c8c-9d57-6ef3d3a2a7f1\"\nversion = \"0.1.0\"\n")
+        write(joinpath(dir, "README.md"), "# TinyPkg\n\n[API](docs/src/api.md)\n\n```julia\nusing Pkg; Pkg.add(\"TinyPkg\")\nusing TinyPkg\nf()\n```\n")
+        write(joinpath(mkpath(joinpath(dir, "docs", "src")), "api.md"), "# API\n\n```@autodocs\nModules = [TinyPkg]\n```\n")
+        make = joinpath(dir, "docs", "make.jl")
+        write(make, "using TinyPkg, JuliaSpacePhysicsDocs\nbuild_docs(TinyPkg; pages = [\"Home\" => \"index.md\", \"API\" => \"api.md\"])\n")
+        run(`git -C $dir init -q -b main`)
+        run(`git -C $dir remote add origin https://github.com/JuliaSpacePhysics/TinyPkg.jl.git`)
+        run(`git -C $dir add .`)
+        run(`git -C $dir -c user.name=test -c user.email=test@example.com commit -qm init`)
+
+        push!(LOAD_PATH, dir, "@stdlib")
+        try
+            # Without the CI variables `deploydocs` finds nothing to deploy to
+            withenv(() -> Base.include(Main, make), "CI" => nothing, "GITHUB_ACTIONS" => nothing, "GITHUB_REPOSITORY" => nothing)
+        finally
+            resize!(LOAD_PATH, length(LOAD_PATH) - 2)
+        end
+        html = read(joinpath(dir, "docs", "build", "index.html"), String)
+        @test occursin("Pkg.add(&quot;TinyPkg&quot;)", html)
+        @test occursin("#&gt; 42", html)
+        @test occursin("https://JuliaSpacePhysics.github.io/TinyPkg.jl", html)
+        @test isfile(joinpath(dir, "docs", "build", "api", "index.html"))
+    end
+end
