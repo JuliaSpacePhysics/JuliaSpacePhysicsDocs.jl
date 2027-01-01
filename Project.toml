@@ -1,0 +1,17 @@
+name = "JuliaSpacePhysicsDocs"
+uuid = "359b2faf-237c-407c-8eeb-6e785907d6fc"
+authors = ["Beforerr <zzj956959688@gmail.com> and contributors"]
+version = "0.1.0"
+
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+
+[compat]
+Documenter = "1"
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
